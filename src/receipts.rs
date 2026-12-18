@@ -145,7 +145,7 @@ mod tests {
                 ts_unix: 100 + i,
                 time_utc: utc_iso(100 + i),
                 argv: vec!["git".into(), "status".into()],
-                cwd: Some("/home/hunter/projects".into()),
+                cwd: Some("/home/user/projects".into()),
                 timeout_ms: Some(30000),
                 confirm: false,
                 decision: "allowed".into(),

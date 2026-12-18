@@ -365,7 +365,7 @@ Thank you to everyone whose work this part stands on.
 - **Rust, Cargo, clippy and rustfmt** — the Rust Project Developers and contributors (rust-lang.org); everything here is Rust.
 - [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) — the Hermes Agent gateway, CLI, protocol and docs this part plugs into; thank you to Nous Research and every Hermes contributor.
 - [noname-tools/noname](https://github.com/noname-tools/noname) — the Hermes stack's README presentation is inspired by it; not affiliated, and no code was copied.
-- [hunterlaidlawwork/hermes-stack](https://github.com/hunterlaidlawwork/hermes-stack) — the umbrella manifest, install order and stack contract this part lives in; thank you, Hunter.
+- [hunterlaidlawwork/hermes-stack](https://github.com/hunterlaidlawwork/hermes-stack) — the umbrella manifest, install order and stack contract this part lives in.
 
 **Direct dependencies** (`Cargo.toml`; versions from `Cargo.lock`)
 
