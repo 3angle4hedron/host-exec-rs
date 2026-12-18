@@ -54,7 +54,7 @@ terminal:
 ## Installing the bridge
 
 ```sh
-git clone https://github.com/hunterlaidlawwork/host-exec-rs
+git clone https://github.com/Hermes-cli-rs/host-exec-rs
 cd host-exec-rs && ./install.sh
 host-exec status
 ```
