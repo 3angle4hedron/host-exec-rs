@@ -10,7 +10,7 @@
 [![Rust](https://img.shields.io/badge/rust-1.80%2B-orange?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![CI](https://img.shields.io/github/actions/workflow/status/hunterlaidlawwork/host-exec-rs/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/hunterlaidlawwork/host-exec-rs/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/actions/workflow/status/hunterlaidlawwork/host-exec-rs/release.yml?style=flat-square&label=release)](https://github.com/hunterlaidlawwork/host-exec-rs/actions/workflows/release.yml)
-[![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square)](#license)
 [![platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-9aa7b4?style=flat-square)](https://www.rust-lang.org)
 [![version](https://img.shields.io/badge/version-0.1.0-informational?style=flat-square)](https://github.com/hunterlaidlawwork/host-exec-rs/releases/latest)
 
@@ -77,7 +77,7 @@ Mounting the whole home or the Docker socket gives that isolation away.
 - **Host-only commands go through the bridge**: fixed argv (never a shell), token,
   allowlist, path jail, confirm for destructive verbs, receipts for every call.
 
-MIT licensed. See [LICENSE](LICENSE).
+MIT OR Apache-2.0 — see [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).
 
 ## Quick start
 
@@ -379,6 +379,8 @@ gating). Built as part of the Hermes Powerkit stack.
 
 People and roles: [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
+Original code in this repository is dual-licensed MIT OR Apache-2.0 — see LICENSE-MIT and LICENSE-APACHE; third-party work keeps its own licence.
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT OR Apache-2.0 — see [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).

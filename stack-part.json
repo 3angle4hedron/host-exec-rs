@@ -49,6 +49,6 @@
     "Hermes plugin host-exec",
     "Hermes dashboard"
   ],
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "repo": "https://github.com/hunterlaidlawwork/host-exec-rs"
 }
