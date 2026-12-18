@@ -53,7 +53,7 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | [claude-code-rs](https://github.com/hunterlaidlawwork/claude-code-rs) | clean-room Claude Code-style agentic coding CLI |
 
 - **How it works together:** [HOW-IT-WORKS.md](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/HOW-IT-WORKS.md)
-- **Stack manifest:** [stack.json](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/stack.json) · stack version `0.1.0` · this part `host-exec-rs` synced from commit `9ba84fa`
+- **Stack manifest:** [stack.json](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/stack.json) · stack version `0.1.0` · this part `host-exec-rs` synced from commit `f9dd328`
 - **Self-description:** `stack-part.json` · **Canonical excerpt:** [POSITIONING.md](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/POSITIONING.md)
 <!-- STACK:AUTO:END stack -->
 
