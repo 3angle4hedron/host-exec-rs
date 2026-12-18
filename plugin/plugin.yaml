@@ -1,0 +1,11 @@
+name: host-exec
+version: 0.1.0
+description: "Token-gated localhost host-command bridge: run fixed-argv host commands from a sandboxed Hermes profile with an allowlist, path jail, confirm-gated destructive verbs and JSONL receipts."
+author: host-exec contributors
+license: MIT
+homepage: https://github.com/hunterlaidlawwork/host-exec-rs
+manifest_version: 2
+kind: standalone
+requires_hermes: ">=0.21.0"
+provides_tools: []
+provides_hooks: []

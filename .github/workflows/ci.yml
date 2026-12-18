@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy (deny warnings)
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Tests (unit + integration)
+        run: cargo test --locked
+      - name: Rustdoc (deny warnings)
+        run: cargo doc --locked --no-deps --document-private-items
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - name: Release build
+        run: cargo build --release --locked --bin host-exec
+      - name: CLI version
+        run: test "$(target/release/host-exec --version)" = "host-exec $(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+      - name: Policy smoke
+        run: target/release/host-exec policy --json >/dev/null
+      - name: Shell syntax
+        run: sh -n install.sh

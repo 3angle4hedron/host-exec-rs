@@ -1,0 +1,27 @@
+[package]
+name = "host-exec"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "MIT"
+description = "Token-gated localhost host-command bridge: argv allowlist, path jail, confirm-gated destructive verbs and JSONL receipts"
+repository = "https://github.com/hunterlaidlawwork/host-exec-rs"
+readme = "README.md"
+keywords = ["hermes", "host", "bridge", "sandbox", "exec"]
+categories = ["command-line-utilities", "web-programming::http-server"]
+
+[lib]
+name = "host_exec"
+path = "src/lib.rs"
+
+[[bin]]
+name = "host-exec"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+strip = true
+lto = "thin"

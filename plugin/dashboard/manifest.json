@@ -1,0 +1,12 @@
+{
+  "name": "host-exec",
+  "label": "Host Exec",
+  "description": "Token-gated loopback host-command bridge: bridge status, allowlist policy, receipts and a fixed-argv exec form",
+  "icon": "Terminal",
+  "version": "0.1.0",
+  "tab": {
+    "path": "/host-exec",
+    "hidden": true
+  },
+  "api": "plugin_api.py"
+}

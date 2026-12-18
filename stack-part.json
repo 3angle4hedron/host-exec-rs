@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "name": "host-exec-rs",
+  "tagline": "Token-gated loopback bridge for host-only commands: argv allowlist, path jail, confirm-gated destructive verbs and receipts.",
+  "what_it_is": "Rust HTTP bridge (127.0.0.1:8786) and CLI `host-exec` that lets a sandboxed or remote Hermes profile run fixed-argv host commands under a default-deny allowlist, path jail, forbidden-pattern refusals, confirm-gated destructive verbs and JSONL receipts. Ships a Hermes plugin (`/hostexec`, dashboard status/exec routes), a skill and a Rust Hermes app screen, plus a documented sandbox-with-mounts config using the real terminal keys.",
+  "why_it_exists": "Docker terminal backends with no host mounts lock agents out of ~/projects and ~/.hermes, while mounting the whole host or a docker socket gives away isolation. Operator profiles should stay on terminal.backend local; untrusted code runs in the sandbox and reaches host-only commands through one auditable, token-gated bridge.",
+  "who_uses_it": [
+    "Hermes profiles running in the docker sandbox that need host-only commands (systemctl, docker, git, gh, cargo, hermes, journalctl)",
+    "operators configuring secure host terminal access (local backend for operator profiles, sandbox for untrusted code)",
+    "the Rust Hermes app (HostExec screen) and the Hermes dashboard"
+  ],
+  "inputs": [
+    "POST /exec JSON {argv:[...], cwd?, timeout_ms?, confirm?}",
+    "token file ~/.config/hermes-hubs/host-exec.token (0600, auto-created)",
+    "allowlist file ~/.config/hermes-hubs/host-exec.allow (default deny; 7 default commands)",
+    "GET /receipts?limit=N, GET /policy, GET /health"
+  ],
+  "outputs": [
+    "POST /exec JSON {ok, exit_code, stdout, stderr, timed_out, truncated, duration_ms, cwd, receipt_id}",
+    "JSONL receipts at ~/.config/hermes-hubs/host-exec-receipts.jsonl (allowed, refused, confirm_required, error)",
+    "GET /policy JSON (allowlist, allowed/denied roots, forbidden patterns, confirm rules)",
+    "CLI serve/call/status/policy/receipts; plugin /hostexec and dashboard routes"
+  ],
+  "interfaces": {
+    "cli": [
+      "host-exec serve [--port N] [--token-file PATH] [--allow-file PATH] [--receipts-file PATH]",
+      "host-exec call [--port N] [--token-file PATH] [--cwd DIR] [--timeout-ms N] [--confirm] -- ARGV...",
+      "host-exec status [--port N] [--token-file PATH] [--json]",
+      "host-exec policy [--allow-file PATH] [--json]",
+      "host-exec receipts [--port N] [--token-file PATH] [--limit N] [--json]"
+    ],
+    "http": [
+      "GET /health (public)",
+      "POST /exec (X-Host-Exec-Token)",
+      "GET /receipts?limit=N (X-Host-Exec-Token)",
+      "GET /policy (X-Host-Exec-Token)"
+    ],
+    "plugins": [
+      "Hermes plugin host-exec (~/.hermes/plugins/host-exec/): /hostexec slash, hermes host-exec CLI, GET /api/plugins/host-exec/status, POST /api/plugins/host-exec/exec",
+      "Hermes skill engineering/host-exec (~/.agents/skills/engineering/host-exec/SKILL.md)",
+      "Rust Hermes screen HostExec (hermes-mobile src/host_exec.rs)"
+    ]
+  },
+  "health_check": "host-exec status --json && curl -fsS http://127.0.0.1:8786/health",
+  "install": "./install.sh",
+  "depends_on": [],
+  "used_by": [
+    "hermes-mobile (HostExec screen)",
+    "Hermes plugin host-exec",
+    "Hermes dashboard"
+  ],
+  "license": "MIT",
+  "repo": "https://github.com/hunterlaidlawwork/host-exec-rs"
+}
