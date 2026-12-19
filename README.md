@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/hero.svg" width="1200" alt="host-exec-rs — token-gated loopback bridge for host-only commands">
+
 <pre>
  █░█ █▀█ █▀ ▀█▀   █▀▀ █░█ █▀▀ █▀▀
  █▀█ █▄█ ▄█ ░█░   ██▄ █▄█ ██▄ █▄▄
