@@ -1,7 +1,10 @@
 //! Token and config-path helpers. The token file is 0600; its parent directory 0700.
 
 use std::fs::{self, OpenOptions};
-use std::io::{Read, Write};
+#[cfg(unix)]
+use std::io::Read;
+use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
@@ -34,6 +37,7 @@ fn ensure_dir(path: &Path) -> Result<(), String> {
     if !path.exists() {
         fs::create_dir_all(path).map_err(|e| format!("create {}: {e}", path.display()))?;
     }
+    #[cfg(unix)]
     let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
     Ok(())
 }
@@ -43,16 +47,15 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         ensure_dir(parent)?;
     }
-    let mut f = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|e| format!("open {}: {e}", path.display()))?;
+    let mut opts = OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let mut f = opts.open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
     f.write_all(bytes)
         .map_err(|e| format!("write {}: {e}", path.display()))?;
     f.sync_all().ok();
+    #[cfg(unix)]
     let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
     Ok(())
 }
@@ -62,12 +65,12 @@ pub fn append_private(path: &Path, line: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         ensure_dir(parent)?;
     }
-    let mut f = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|e| format!("open {}: {e}", path.display()))?;
+    let mut opts = OpenOptions::new();
+    opts.create(true).append(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let mut f = opts.open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+    #[cfg(unix)]
     let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
     f.write_all(line.as_bytes())
         .map_err(|e| format!("write {}: {e}", path.display()))?;
@@ -78,12 +81,21 @@ pub fn append_private(path: &Path, line: &str) -> Result<(), String> {
 
 fn random_bytes(n: usize) -> Vec<u8> {
     let mut buf = vec![0u8; n];
-    if let Ok(mut f) = fs::File::open("/dev/urandom") {
-        if f.read_exact(&mut buf).is_ok() {
+    #[cfg(unix)]
+    {
+        if let Ok(mut f) = fs::File::open("/dev/urandom") {
+            if f.read_exact(&mut buf).is_ok() {
+                return buf;
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        if getrandom::getrandom(&mut buf).is_ok() {
             return buf;
         }
     }
-    // Fallback: time + pid mixed through a simple xorshift. Only reached if /dev/urandom fails.
+    // Fallback: time + pid mixed through a simple xorshift. Only reached if the OS random source fails.
     let mut seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
@@ -120,6 +132,7 @@ pub fn ensure_token_file(path: &Path) -> Result<String, String> {
             return Err(format!("token file {} is empty", path.display()));
         }
         // Tighten permissions if the file was left group/world readable.
+        #[cfg(unix)]
         if let Ok(meta) = fs::metadata(path) {
             if meta.permissions().mode() & 0o077 != 0 {
                 let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
