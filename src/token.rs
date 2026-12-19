@@ -10,6 +10,25 @@ use std::path::{Path, PathBuf};
 
 use crate::policy::DEFAULT_ALLOW;
 
+/// Best-effort private mode: unix chmods 0600/0700; Windows inherits the directory ACL.
+fn restrict(path: &Path, mode: u32) {
+    #[cfg(unix)]
+    {
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode));
+    }
+    #[cfg(not(unix))]
+    let _ = (path, mode);
+}
+
+/// Open with the POSIX creation mode on unix (Windows has no mode bits on OpenOptions).
+fn open_private(opts: &mut OpenOptions, path: &Path, mode: u32) -> std::io::Result<fs::File> {
+    #[cfg(unix)]
+    opts.mode(mode);
+    #[cfg(not(unix))]
+    let _ = mode;
+    opts.open(path)
+}
+
 /// User's home directory (`$HOME`, else `.`).
 pub fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
@@ -37,8 +56,7 @@ fn ensure_dir(path: &Path) -> Result<(), String> {
     if !path.exists() {
         fs::create_dir_all(path).map_err(|e| format!("create {}: {e}", path.display()))?;
     }
-    #[cfg(unix)]
-    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
+    restrict(path, 0o700);
     Ok(())
 }
 
@@ -49,14 +67,11 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
     }
     let mut opts = OpenOptions::new();
     opts.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    opts.mode(0o600);
-    let mut f = opts.open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+    let mut f = open_private(&mut opts, path, 0o600).map_err(|e| format!("open {}: {e}", path.display()))?;
     f.write_all(bytes)
         .map_err(|e| format!("write {}: {e}", path.display()))?;
     f.sync_all().ok();
-    #[cfg(unix)]
-    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    restrict(path, 0o600);
     Ok(())
 }
 
@@ -67,11 +82,8 @@ pub fn append_private(path: &Path, line: &str) -> Result<(), String> {
     }
     let mut opts = OpenOptions::new();
     opts.create(true).append(true);
-    #[cfg(unix)]
-    opts.mode(0o600);
-    let mut f = opts.open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
-    #[cfg(unix)]
-    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    let mut f = open_private(&mut opts, path, 0o600).map_err(|e| format!("open {}: {e}", path.display()))?;
+    restrict(path, 0o600);
     f.write_all(line.as_bytes())
         .map_err(|e| format!("write {}: {e}", path.display()))?;
     f.write_all(b"\n")
@@ -131,7 +143,7 @@ pub fn ensure_token_file(path: &Path) -> Result<String, String> {
         if token.is_empty() {
             return Err(format!("token file {} is empty", path.display()));
         }
-        // Tighten permissions if the file was left group/world readable.
+        // Tighten permissions if the file was left group/world readable (POSIX bits only).
         #[cfg(unix)]
         if let Ok(meta) = fs::metadata(path) {
             if meta.permissions().mode() & 0o077 != 0 {
@@ -208,7 +220,6 @@ mod tests {
         assert_eq!(a, b);
         #[cfg(unix)]
         {
-            use std::os::unix::fs::PermissionsExt;
             let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o600);
             let dirmode = fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777;
