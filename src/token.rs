@@ -65,8 +65,7 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
     }
     let mut opts = OpenOptions::new();
     opts.write(true).create(true).truncate(true);
-    let mut f = open_private(&mut opts, path, 0o600)
-        .map_err(|e| format!("open {}: {e}", path.display()))?;
+    let mut f = open_private(&mut opts, path, 0o600).map_err(|e| format!("open {}: {e}", path.display()))?;
     f.write_all(bytes)
         .map_err(|e| format!("write {}: {e}", path.display()))?;
     f.sync_all().ok();
@@ -81,8 +80,7 @@ pub fn append_private(path: &Path, line: &str) -> Result<(), String> {
     }
     let mut opts = OpenOptions::new();
     opts.create(true).append(true);
-    let mut f = open_private(&mut opts, path, 0o600)
-        .map_err(|e| format!("open {}: {e}", path.display()))?;
+    let mut f = open_private(&mut opts, path, 0o600).map_err(|e| format!("open {}: {e}", path.display()))?;
     restrict(path, 0o600);
     f.write_all(line.as_bytes())
         .map_err(|e| format!("write {}: {e}", path.display()))?;
@@ -213,8 +211,7 @@ mod tests {
         {
             let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o600);
-            let dirmode =
-                fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777;
+            let dirmode = fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777;
             assert_eq!(dirmode, 0o700);
         }
         let _ = fs::remove_dir_all(&dir);
