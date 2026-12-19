@@ -1,6 +1,9 @@
 //! Integration tests: spawn the real `host-exec serve` binary on loopback, drive it over HTTP
 //! with the real token file, and exercise allowed, refused, confirm and timeout paths.
 
+
+#![cfg(unix)] // unix-only test harness (chmod +x shims)
+
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;

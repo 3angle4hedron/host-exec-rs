@@ -887,6 +887,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)] // std::os::unix::fs::symlink exists on unix only
     fn jail_refuses_symlink_escape() {
         let home = temp_home("symlink");
         fs::create_dir_all(home.join("other")).unwrap();
