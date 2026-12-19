@@ -886,6 +886,7 @@ mod tests {
         let _ = fs::remove_dir_all(&home);
     }
 
+    #[cfg(unix)]
     #[test]
     fn jail_refuses_symlink_escape() {
         let home = temp_home("symlink");

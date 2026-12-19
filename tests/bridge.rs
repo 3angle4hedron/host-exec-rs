@@ -147,11 +147,12 @@ fn body(resp: &HttpResponse) -> Value {
 #[test]
 fn token_file_is_private_and_health_is_public() {
     let b = Bridge::start("auth");
-    let mode = {
+    #[cfg(unix)]
+    {
         use std::os::unix::fs::PermissionsExt;
-        fs::metadata(&b.token_file).unwrap().permissions().mode() & 0o777
-    };
-    assert_eq!(mode, 0o600);
+        let mode = fs::metadata(&b.token_file).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+    }
     assert_eq!(b.token().len(), 64);
 
     let h = b.get("/health", None);

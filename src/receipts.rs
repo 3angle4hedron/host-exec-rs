@@ -163,8 +163,11 @@ mod tests {
         let last2 = list_recent(&path, 2);
         assert_eq!(last2.len(), 2);
         assert_eq!(last2[0]["ts_unix"], 101);
-        use std::os::unix::fs::PermissionsExt;
-        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 }

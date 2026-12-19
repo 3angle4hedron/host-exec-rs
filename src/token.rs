@@ -206,10 +206,14 @@ mod tests {
         let a = ensure_token_file(&path).unwrap();
         let b = ensure_token_file(&path).unwrap();
         assert_eq!(a, b);
-        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600);
-        let dirmode = fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777;
-        assert_eq!(dirmode, 0o700);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+            let dirmode = fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777;
+            assert_eq!(dirmode, 0o700);
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 
