@@ -30,15 +30,22 @@ def _logic() -> Any:
     if _LOGIC is not None:
         return _LOGIC
     name = "host_exec_logic"
-    if name in sys.modules:
-        _LOGIC = sys.modules[name]
+    cached = sys.modules.get(name)
+    if cached is not None and getattr(cached, "_hermes_plugin_logic_loaded", False):
+        _LOGIC = cached
         return _LOGIC
+    sys.modules.pop(name, None)
     spec = importlib.util.spec_from_file_location(name, _PLUGIN_DIR / "host_exec.py")
     if spec is None or spec.loader is None:
         raise RuntimeError("host-exec: host_exec.py not found beside the dashboard dir")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod
-    spec.loader.exec_module(mod)
+    try:
+        spec.loader.exec_module(mod)
+    except Exception:
+        sys.modules.pop(name, None)
+        raise
+    mod._hermes_plugin_logic_loaded = True
     _LOGIC = mod
     return _LOGIC
 
