@@ -1,9 +1,8 @@
 //! Token and config-path helpers. The token file is 0600; its parent directory 0700.
 
 use std::fs::{self, OpenOptions};
-#[cfg(unix)]
-use std::io::Read;
-use std::io::Write;
+#[cfg_attr(not(unix), allow(unused_imports))]
+use std::io::{Read, Write};
 #[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
