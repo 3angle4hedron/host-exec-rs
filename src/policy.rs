@@ -181,8 +181,30 @@ impl Policy {
                 }
             }
         };
-        let canonical = fs::canonicalize(&candidate)
-            .map_err(|e| PolicyError::new(400, "invalid_cwd", format!("cwd {}: {e}", candidate.display())))?;
+        let canonical = match fs::canonicalize(&candidate) {
+            Ok(c) => c,
+            Err(e) => {
+                // A path that does not resolve is only an invalid cwd when it lies inside
+                // an allowed root; outside the jail it is a jail refusal on every platform.
+                let normalized = normalize_lexically(&candidate);
+                let inside = self.allowed_roots.iter().any(|root| within(&normalized, root));
+                if !inside {
+                    return Err(PolicyError::new(
+                        403,
+                        "jail",
+                        format!(
+                            "cwd {} is outside the allowed roots (~/projects, ~/.hermes)",
+                            candidate.display()
+                        ),
+                    ));
+                }
+                return Err(PolicyError::new(
+                    400,
+                    "invalid_cwd",
+                    format!("cwd {}: {e}", candidate.display()),
+                ));
+            }
+        };
         if !canonical.is_dir() {
             return Err(PolicyError::new(
                 400,
@@ -272,6 +294,21 @@ pub fn parse_allow(text: &str) -> Result<BTreeSet<String>, String> {
 
 fn within(path: &Path, root: &Path) -> bool {
     path == root || path.starts_with(root)
+}
+
+/// Collapse `.` and `..` without touching the filesystem (used when canonicalize fails).
+fn normalize_lexically(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
 }
 
 fn is_shell_or_forbidden(base: &str) -> bool {

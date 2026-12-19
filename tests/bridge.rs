@@ -228,7 +228,7 @@ fn allowed_exec_returns_streams_and_records_receipt() {
     let v = body(&r);
     assert_eq!(v["ok"], true);
     assert_eq!(v["exit_code"], 0);
-    assert!(v["cwd"].as_str().unwrap().ends_with("projects/repo"));
+    assert!(v["cwd"].as_str().unwrap().replace('\\', "/").ends_with("projects/repo"));
 
     let rec = body(&b.get("/receipts?limit=10", Some(&b.token())));
     let items = rec["receipts"].as_array().unwrap();
