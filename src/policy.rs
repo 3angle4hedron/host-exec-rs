@@ -14,6 +14,7 @@ pub const DEFAULT_ALLOW: &[&str] = &["systemctl", "docker", "git", "gh", "cargo"
 pub const FORBIDDEN_COMMANDS: &[&str] = &[
     "sh", "bash", "zsh", "dash", "fish", "ksh", "csh", "tcsh", "ash", "busybox", "env", "xargs", "eval", "exec",
     "sudo", "su", "doas", "pkexec", "shutdown", "reboot", "poweroff", "halt", "init", "telinit",
+    "cmd", "powershell", "pwsh", "wsl",
 ];
 
 /// Human-readable forbidden pattern names (also returned by GET /policy).
@@ -312,7 +313,13 @@ fn normalize_lexically(path: &Path) -> PathBuf {
 }
 
 fn is_shell_or_forbidden(base: &str) -> bool {
-    FORBIDDEN_COMMANDS.contains(&base) || base.starts_with("mkfs")
+    // Windows runs `cmd.exe` for `cmd`/`CMD.EXE.` alike, so compare the stem.
+    let stem = base.trim_end_matches(['.', ' ']);
+    let stem = [".exe", ".com", ".cmd", ".bat"]
+        .iter()
+        .find_map(|ext| stem.strip_suffix(ext))
+        .unwrap_or(stem);
+    FORBIDDEN_COMMANDS.contains(&stem) || stem.starts_with("mkfs")
 }
 
 /// Path-component check shared by cwd and argv: refuses ~/.ssh, ~/.gnupg, .env*, *.pem.
@@ -650,6 +657,14 @@ mod tests {
             }
         ));
         let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn windows_shell_spellings_are_forbidden() {
+        for base in ["cmd", "cmd.exe", "powershell.exe", "pwsh", "wsl.exe", "bash.exe", "sh.exe."] {
+            assert!(is_shell_or_forbidden(base), "{base}");
+        }
+        assert!(!is_shell_or_forbidden("git.exe"));
     }
 
     #[test]
