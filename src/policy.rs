@@ -109,10 +109,67 @@ impl Policy {
     /// VC1 ARGV wire) with the pure-Rust twin (`check_argv_twin`) as fallback.
     pub fn check_argv(&self, argv: &[String], confirm: bool) -> Decision {
         use crate::verified_wire::WireDecision;
-        match crate::rattle_core::check_argv_wire(&self.allow, argv, confirm) {
+        let wire = crate::rattle_core::check_argv_wire(&self.allow, argv, confirm);
+        let early = match &wire {
+            WireDecision::Refuse(code) => matches!(
+                *code,
+                "invalid_argv" | "forbidden_command" | "not_allowed" | "forbidden_pattern"
+            ),
+            _ => false,
+        };
+        if !early {
+            if let Some(reason) = local_extra_forbidden(argv) {
+                return refuse("forbidden_pattern", &reason);
+            }
+        }
+        match wire {
             WireDecision::Allow => Decision::Allow,
             WireDecision::Confirm(reason) => Decision::Confirm(reason),
             WireDecision::Refuse(code) => refusal_decision(code, argv),
+        }
+    }
+
+    /// Check filesystem paths named in argv against the same jail as `cwd`.
+    ///
+    /// Allowlisted tools take paths as arguments (`git -C DIR`, `--git-dir=DIR`, `-v`,
+    /// `--out=FILE`, ...). Those paths are resolved against `cwd`, canonicalized (so `..`
+    /// and symlinks cannot escape), then required to live under an allowed root and not
+    /// touch a sensitive component or denied root.
+    pub fn check_scope(&self, argv: &[String], cwd: &Path) -> Decision {
+        use crate::rattle_core::JailDecision;
+        // Candidate extraction and the path checks run in the HE1 Rattle core; the filesystem
+        // canonicalization between them stays here (real filesystem operations never in .rt).
+        let candidates = crate::rattle_core::scope_candidates(argv);
+        let mut resolved: Vec<String> = Vec::new();
+        for piece in candidates {
+            let candidate = Path::new(&piece);
+            let joined = if candidate.is_absolute() {
+                candidate.to_path_buf()
+            } else {
+                cwd.join(candidate)
+            };
+            let Ok(canonical) = fs::canonicalize(&joined) else {
+                continue;
+            };
+            resolved.push(canonical.display().to_string());
+        }
+        let roots: Vec<String> = self.allowed_roots.iter().map(|p| p.display().to_string()).collect();
+        let mut denied: Vec<String> = Vec::new();
+        for denied_root in &self.denied_roots {
+            let dcanon = fs::canonicalize(denied_root).unwrap_or_else(|_| denied_root.clone());
+            denied.push(dcanon.display().to_string());
+            denied.push(denied_root.display().to_string());
+        }
+        match crate::rattle_core::jail_check(&resolved, &roots, &denied) {
+            JailDecision::Allow => Decision::Allow,
+            JailDecision::Sensitive(kind, comp) => {
+                refuse("sensitive_path", &crate::rattle_core::sensitive_message(kind, &comp))
+            }
+            JailDecision::Denied(path) => refuse("jail", &format!("path {path} is inside a denied root")),
+            JailDecision::Outside(path) => refuse(
+                "jail",
+                &format!("path {path} is outside the allowed roots (~/projects, ~/.hermes)"),
+            ),
         }
     }
 
@@ -463,6 +520,39 @@ fn forbidden_pattern(argv: &[String]) -> Option<String> {
     None
 }
 
+/// host-exec-only patterns not present in the reused verified-core validator (git global
+/// config/exec overrides). Applied by `check_argv` after the verified-core decision, at
+/// forbidden_pattern precedence: it overrides sensitive/confirm/allow but not earlier refusals.
+fn local_extra_forbidden(argv: &[String]) -> Option<String> {
+    let base = argv[0].to_ascii_lowercase();
+    if base == "git" {
+        // Global options before the subcommand. `-c`/`--config-env`/`--exec-path` can make
+        // git run arbitrary commands (e.g. `core.fsmonitor`), defeating the no-shell rule.
+        // git flags are case-sensitive: `-C` (directory) is not `-c` (config).
+        let mut i = 1usize;
+        while i < argv.len() {
+            let a = argv[i].as_str();
+            if !a.starts_with('-') {
+                break;
+            }
+            if a.starts_with("-c") && !a.starts_with("--")
+                || a == "--config-env"
+                || a.starts_with("--config-env=")
+                || a == "--exec-path"
+                || a.starts_with("--exec-path=")
+            {
+                return Some("git global config/exec overrides (-c, --config-env, --exec-path) are forbidden".into());
+            }
+            if matches!(a, "-C" | "--git-dir" | "--work-tree" | "--namespace" | "--super-prefix") {
+                i += 2;
+                continue;
+            }
+            i += 1;
+        }
+    }
+    None
+}
+
 /// Destructive verbs that need `confirm: true`.
 fn needs_confirm(argv: &[String]) -> Option<&'static str> {
     let base = argv[0].to_ascii_lowercase();
@@ -806,6 +896,68 @@ mod tests {
                 other => panic!("{c:?} should be refused, got {other:?}"),
             }
         }
+    }
+
+    #[test]
+    fn git_config_and_exec_overrides_refused() {
+        let home = temp_home("gitcfg");
+        let p = policy_with_home(&home, &["git"]);
+        for c in [
+            vec!["git", "-c", "core.fsmonitor=sh", "status"],
+            vec!["git", "-c", "core.pager=sh", "log"],
+            vec!["git", "--no-pager", "-c", "core.sshCommand=sh", "fetch"],
+            vec!["git", "--config-env", "core.fsmonitor=EVIL", "status"],
+            vec!["git", "--exec-path=/tmp", "status"],
+        ] {
+            match p.check_argv(&args(&c), false) {
+                Decision::Refuse {
+                    code: "forbidden_pattern",
+                    ..
+                } => {}
+                other => panic!("{c:?} should be forbidden, got {other:?}"),
+            }
+        }
+        // Subcommand-level `-c` (e.g. `git commit -c`) is not a global override.
+        assert_eq!(
+            p.check_argv(&args(&["git", "commit", "-c", "HEAD"]), false),
+            Decision::Allow
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn scope_jail_checks_argv_paths_and_symlinks() {
+        let home = temp_home("scope");
+        let p = policy_with_home(&home, DEFAULT_ALLOW);
+        let projects = home.join("projects");
+        let repo = projects.join("repo");
+        let outside = home.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::create_dir_all(home.join("other")).unwrap();
+        std::os::unix::fs::symlink(&outside, projects.join("outlink")).unwrap();
+        std::os::unix::fs::symlink(home.join(".ssh"), projects.join("sshlink")).unwrap();
+        assert_eq!(
+            p.check_scope(&args(&["git", "-C", "repo", "status"]), &projects),
+            Decision::Allow
+        );
+        assert_eq!(
+            p.check_scope(&args(&["git", "-C", repo.to_str().unwrap(), "status"]), &projects),
+            Decision::Allow
+        );
+        for c in [
+            vec!["git", "-C", outside.to_str().unwrap(), "status"],
+            vec!["git", "-C", "outlink", "status"],
+            vec!["git", "-Coutlink", "status"],
+            vec!["git", "--git-dir=/etc", "status"],
+            vec!["git", "-C", "sshlink", "status"],
+            vec!["git", "status", "--", "outlink"],
+        ] {
+            assert!(
+                matches!(p.check_scope(&args(&c), &projects), Decision::Refuse { .. }),
+                "{c:?} should be refused"
+            );
+        }
+        let _ = fs::remove_dir_all(&home);
     }
 
     #[test]

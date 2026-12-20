@@ -277,6 +277,23 @@ fn refused_cases_are_403_and_logged() {
     let r = b.post_exec(Some(&tok), &json!({"argv": ["git", "status"], "cwd": "/etc"}));
     assert_eq!(r.status, 403);
     assert_eq!(body(&r)["code"], "jail");
+    // Paths in argv cannot escape the jail either: absolute `git -C`, traversal, or symlink.
+    let r = b.post_exec(
+        Some(&tok),
+        &json!({"argv": ["git", "-C", outside.to_str().unwrap(), "status"]}),
+    );
+    assert_eq!(r.status, 403, "{}", r.body);
+    assert_eq!(body(&r)["code"], "jail");
+    std::os::unix::fs::symlink(&outside, b.home.join("projects/link")).unwrap();
+    let r = b.post_exec(Some(&tok), &json!({"argv": ["git", "-C", "link", "status"]}));
+    assert_eq!(r.status, 403, "{}", r.body);
+    assert_eq!(body(&r)["code"], "jail");
+    let r = b.exec_ok(&["git", "-C", "repo", "status"], None);
+    assert_eq!(r.status, 200, "{}", r.body);
+    // git global config overrides that execute commands are forbidden.
+    let r = b.exec_ok(&["git", "-c", "core.fsmonitor=true", "status"], None);
+    assert_eq!(r.status, 403, "{}", r.body);
+    assert_eq!(body(&r)["code"], "forbidden_pattern");
 
     // Validation.
     let r = b.post_exec(Some(&tok), &json!({"argv": []}));
@@ -305,7 +322,7 @@ fn refused_cases_are_403_and_logged() {
     let rec = body(&b.get("/receipts?limit=50", Some(&tok)));
     let items = rec["receipts"].as_array().unwrap();
     assert!(items.len() >= 9);
-    assert!(items.iter().all(|x| x["decision"] == "refused"));
+    assert!(items.iter().filter(|x| x["decision"] == "refused").count() >= 9);
     assert!(items.iter().any(|x| x["code"] == "not_allowed"));
     assert!(items.iter().any(|x| x["code"] == "forbidden_pattern"));
     assert!(items.iter().any(|x| x["code"] == "jail"));

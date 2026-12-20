@@ -466,6 +466,9 @@ fn handle_exec(cfg: &Config, body: &[u8]) -> Response {
             return refuse_response(cfg, &req, e.status, e.code, &e.message, "refused");
         }
     };
+    if let Decision::Refuse { code, reason } = policy.check_scope(&req.argv, &cwd) {
+        return refuse_response(cfg, &req, 403, code, &reason, "refused");
+    }
 
     match exec::run_argv(&req.argv, &cwd, timeout_ms) {
         Ok(out) => {
@@ -582,13 +585,30 @@ fn route(cfg: &Config, req: &Request) -> Response {
     Response::error(404, "Not Found", "not_found", "not found")
 }
 
+fn log_safe(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if c.is_control() {
+            out.push_str(&format!("\\u{{{:x}}}", c as u32));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 fn handle_connection(mut stream: TcpStream, cfg: &Config) {
     match read_request(&mut stream) {
         Ok(req) => {
             let method = req.method.clone();
             let path = req.path.clone();
             let resp = route(cfg, &req);
-            println!("host-exec: {method} {path} -> {}", resp.status);
+            println!(
+                "host-exec: {} {} -> {}",
+                log_safe(&method),
+                log_safe(&path),
+                resp.status
+            );
             respond(&mut stream, &resp);
         }
         Err(ReadErr::TooLarge) => {
@@ -612,6 +632,12 @@ mod tests {
         assert!(!constant_time_eq("abc", "abd"));
         assert!(!constant_time_eq("abc", "abcd"));
         assert!(!constant_time_eq("", "a"));
+    }
+
+    #[test]
+    fn log_sanitizes_control_characters() {
+        assert_eq!(log_safe("/exec"), "/exec");
+        assert_eq!(log_safe("/x\u{1b}[31m\n"), "/x\\u{1b}[31m\\u{a}");
     }
 
     #[test]
