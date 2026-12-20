@@ -104,49 +104,16 @@ impl Policy {
 
     /// Validate argv shape, executable allowlist, forbidden patterns and confirm rules.
     /// Does not resolve/check cwd (see `resolve_cwd`).
+    ///
+    /// The decision comes from the reused verified-core Rattle validator (process boundary,
+    /// VC1 ARGV wire) with the pure-Rust twin (`check_argv_twin`) as fallback.
     pub fn check_argv(&self, argv: &[String], confirm: bool) -> Decision {
-        if argv.is_empty() {
-            return refuse("invalid_argv", "argv is empty");
+        use crate::verified_wire::WireDecision;
+        match crate::rattle_core::check_argv_wire(&self.allow, argv, confirm) {
+            WireDecision::Allow => Decision::Allow,
+            WireDecision::Confirm(reason) => Decision::Confirm(reason),
+            WireDecision::Refuse(code) => refusal_decision(code, argv),
         }
-        if argv.len() > MAX_ARGS {
-            return refuse("invalid_argv", &format!("argv has more than {MAX_ARGS} entries"));
-        }
-        for (i, arg) in argv.iter().enumerate() {
-            if arg.is_empty() {
-                return refuse("invalid_argv", &format!("argv[{i}] is empty"));
-            }
-            if arg.len() > MAX_ARG_BYTES {
-                return refuse(
-                    "invalid_argv",
-                    &format!("argv[{i}] is longer than {MAX_ARG_BYTES} bytes"),
-                );
-            }
-            if arg.chars().any(|c| c.is_control()) {
-                return refuse("invalid_argv", &format!("argv[{i}] contains control characters"));
-            }
-        }
-        let base = argv[0].to_ascii_lowercase();
-        if argv[0].contains('/') || argv[0].contains('\\') {
-            return refuse("invalid_argv", "argv[0] must be a bare executable name, not a path");
-        }
-        if is_shell_or_forbidden(&base) {
-            return refuse("forbidden_command", &format!("executable `{base}` is always forbidden"));
-        }
-        if !self.allow.contains(&base) {
-            return refuse("not_allowed", &format!("executable `{base}` is not in the allowlist"));
-        }
-        if let Some(reason) = forbidden_pattern(argv) {
-            return refuse("forbidden_pattern", &reason);
-        }
-        if let Some(reason) = sensitive_arg(argv) {
-            return refuse("sensitive_path", &reason);
-        }
-        if let Some(reason) = needs_confirm(argv) {
-            if !confirm {
-                return Decision::Confirm(reason);
-            }
-        }
-        Decision::Allow
     }
 
     /// Resolve and check the working directory against the path jail.
@@ -167,11 +134,14 @@ impl Policy {
         let candidate = match cwd {
             None => default_root.clone(),
             Some(raw) => {
-                if raw.trim().is_empty() {
-                    return Err(PolicyError::new(400, "invalid_cwd", "cwd is empty"));
-                }
-                if raw.chars().any(|c| c.is_control()) {
-                    return Err(PolicyError::new(400, "invalid_cwd", "cwd contains control characters"));
+                match crate::rattle_core::validate_cwd_raw(raw) {
+                    crate::rattle_core::CwdRaw::Ok => {}
+                    crate::rattle_core::CwdRaw::Empty => {
+                        return Err(PolicyError::new(400, "invalid_cwd", "cwd is empty"));
+                    }
+                    crate::rattle_core::CwdRaw::Control => {
+                        return Err(PolicyError::new(400, "invalid_cwd", "cwd contains control characters"));
+                    }
                 }
                 let p = Path::new(raw);
                 if p.is_absolute() {
@@ -190,29 +160,40 @@ impl Policy {
                 format!("cwd {} is not a directory", canonical.display()),
             ));
         }
-        if let Some(reason) = sensitive_path(&canonical) {
-            return Err(PolicyError::new(403, "jail", reason));
+        let paths = [canonical.display().to_string()];
+        let roots: Vec<String> = self.allowed_roots.iter().map(|p| p.display().to_string()).collect();
+        let mut denied: Vec<String> = Vec::new();
+        for denied_root in &self.denied_roots {
+            let dcanon = fs::canonicalize(denied_root).unwrap_or_else(|_| denied_root.clone());
+            denied.push(dcanon.display().to_string());
+            denied.push(denied_root.display().to_string());
         }
-        for denied in &self.denied_roots {
-            let dcanon = fs::canonicalize(denied).unwrap_or_else(|_| denied.clone());
-            if within(&canonical, &dcanon) || within(&canonical, denied) {
+        match crate::rattle_core::jail_check(&paths, &roots, &denied) {
+            crate::rattle_core::JailDecision::Allow => {}
+            crate::rattle_core::JailDecision::Sensitive(kind, comp) => {
+                return Err(PolicyError::new(
+                    403,
+                    "jail",
+                    crate::rattle_core::sensitive_message(kind, &comp),
+                ));
+            }
+            crate::rattle_core::JailDecision::Denied(_) => {
                 return Err(PolicyError::new(
                     403,
                     "jail",
                     format!("cwd {} is inside a denied root", canonical.display()),
                 ));
             }
-        }
-        let ok = self.allowed_roots.iter().any(|root| within(&canonical, root));
-        if !ok {
-            return Err(PolicyError::new(
-                403,
-                "jail",
-                format!(
-                    "cwd {} is outside the allowed roots (~/projects, ~/.hermes)",
-                    canonical.display()
-                ),
-            ));
+            crate::rattle_core::JailDecision::Outside(_) => {
+                return Err(PolicyError::new(
+                    403,
+                    "jail",
+                    format!(
+                        "cwd {} is outside the allowed roots (~/projects, ~/.hermes)",
+                        canonical.display()
+                    ),
+                ));
+            }
         }
         Ok(canonical)
     }
@@ -248,8 +229,73 @@ fn refuse(code: &'static str, reason: &str) -> Decision {
     }
 }
 
-/// Parse the allow file. Entries must be bare executable names.
+/// Pure-Rust twin of the verified-core argv decision (the oracle the Rattle core matches).
+pub(crate) fn check_argv_twin(allow: &BTreeSet<String>, argv: &[String], confirm: bool) -> Decision {
+    if argv.is_empty() {
+        return refuse("invalid_argv", "argv is empty");
+    }
+    if argv.len() > MAX_ARGS {
+        return refuse("invalid_argv", &format!("argv has more than {MAX_ARGS} entries"));
+    }
+    for (i, arg) in argv.iter().enumerate() {
+        if arg.is_empty() {
+            return refuse("invalid_argv", &format!("argv[{i}] is empty"));
+        }
+        if arg.len() > MAX_ARG_BYTES {
+            return refuse(
+                "invalid_argv",
+                &format!("argv[{i}] is longer than {MAX_ARG_BYTES} bytes"),
+            );
+        }
+        if arg.chars().any(|c| c.is_control()) {
+            return refuse("invalid_argv", &format!("argv[{i}] contains control characters"));
+        }
+    }
+    let base = argv[0].to_ascii_lowercase();
+    if argv[0].contains('/') || argv[0].contains('\\') {
+        return refuse("invalid_argv", "argv[0] must be a bare executable name, not a path");
+    }
+    if is_shell_or_forbidden(&base) {
+        return refuse("forbidden_command", &format!("executable `{base}` is always forbidden"));
+    }
+    if !allow.contains(&base) {
+        return refuse("not_allowed", &format!("executable `{base}` is not in the allowlist"));
+    }
+    if let Some(reason) = forbidden_pattern(argv) {
+        return refuse("forbidden_pattern", &reason);
+    }
+    if let Some(reason) = sensitive_arg(argv) {
+        return refuse("sensitive_path", &reason);
+    }
+    if let Some(reason) = needs_confirm(argv) {
+        if !confirm {
+            return Decision::Confirm(reason);
+        }
+    }
+    Decision::Allow
+}
+
+fn refusal_decision(code: &'static str, argv: &[String]) -> Decision {
+    let base = argv.first().map(|s| s.to_ascii_lowercase()).unwrap_or_default();
+    let reason = match code {
+        "invalid_argv" => String::from("argv failed validation"),
+        "forbidden_command" => format!("executable `{base}` is always forbidden"),
+        "not_allowed" => format!("executable `{base}` is not in the allowlist"),
+        "forbidden_pattern" => String::from("argv matches a forbidden pattern"),
+        "sensitive_path" => String::from("argument touches a refused secret path"),
+        _ => String::from("argv refused"),
+    };
+    refuse(code, &reason)
+}
+
+/// Parse the allowlist file through the HE1 Rattle core (twin fallback). Entries must be bare
+/// executable names.
 pub fn parse_allow(text: &str) -> Result<BTreeSet<String>, String> {
+    crate::rattle_core::parse_allow(text)
+}
+
+/// Pure-Rust twin of the allowlist-file parser (the oracle the HE1 core matches).
+pub(crate) fn parse_allow_twin(text: &str) -> Result<BTreeSet<String>, (usize, String)> {
     let mut set = BTreeSet::new();
     for (lineno, raw) in text.lines().enumerate() {
         let line = raw.trim();
@@ -260,17 +306,14 @@ pub fn parse_allow(text: &str) -> Result<BTreeSet<String>, String> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+'))
         {
-            return Err(format!(
-                "allow file line {}: `{line}` is not a bare executable name",
-                lineno + 1
-            ));
+            return Err((lineno + 1, line.to_string()));
         }
         set.insert(line.to_ascii_lowercase());
     }
     Ok(set)
 }
 
-fn within(path: &Path, root: &Path) -> bool {
+pub(crate) fn within(path: &Path, root: &Path) -> bool {
     path == root || path.starts_with(root)
 }
 
@@ -279,23 +322,46 @@ fn is_shell_or_forbidden(base: &str) -> bool {
 }
 
 /// Path-component check shared by cwd and argv: refuses ~/.ssh, ~/.gnupg, .env*, *.pem.
-fn sensitive_path(path: &Path) -> Option<String> {
+/// Kind is `dir`, `env` or `pem`; component is the original-case component text.
+pub(crate) fn sensitive_path_twin(path: &Path) -> Option<(&'static str, String)> {
     for comp in path.components() {
         if let Component::Normal(c) = comp {
             let s = c.to_string_lossy();
             let lower = s.to_ascii_lowercase();
             if lower == ".ssh" || lower == ".gnupg" {
-                return Some(format!("path touches a refused directory: {s}"));
+                return Some(("dir", s.to_string()));
             }
             if lower == ".env" || lower.starts_with(".env.") {
-                return Some(format!("refused secret file pattern: {s}"));
+                return Some(("env", s.to_string()));
             }
             if lower.ends_with(".pem") {
-                return Some(format!("refused key file pattern: {s}"));
+                return Some(("pem", s.to_string()));
             }
         }
     }
     None
+}
+
+/// Pure-Rust twin of the HE1 SCOPE candidate extraction (string normalization only).
+pub(crate) fn scope_candidates_twin(argv: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for arg in argv.iter().skip(1) {
+        if !arg.starts_with('-') {
+            out.push(arg.clone());
+        }
+        if let Some(rest) = arg.strip_prefix("-C") {
+            if !rest.is_empty() && !arg.starts_with("--") {
+                out.push(rest.to_string());
+            }
+        }
+        for piece in arg.split(['=', ':', ',']) {
+            let piece = piece.trim();
+            if !piece.is_empty() && !piece.starts_with('-') {
+                out.push(piece.to_string());
+            }
+        }
+    }
+    out
 }
 
 /// Refuse argv tokens that name secret paths (~/.ssh, ~/.gnupg, .env*, *.pem, private keys).

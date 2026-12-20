@@ -1,0 +1,156 @@
+{"expect":"OK ","name":"allow-empty","request":"HE1 ALLOW\nTEXT \n"}
+{"expect":"OK ","name":"allow-comments-only","request":"HE1 ALLOW\nTEXT 23206f6e650a232074776f0a0a2020200a\n"}
+{"expect":"OK 636172676f0a646f636b65720a67680a6769740a6865726d65730a6a6f75726e616c63746c0a73797374656d63746c","name":"allow-default-list","request":"HE1 ALLOW\nTEXT 2320686f73742d6578656320616c6c6f776c6973740a73797374656d63746c0a646f636b65720a6769740a67680a636172676f0a6865726d65730a6a6f75726e616c63746c0a\n"}
+{"expect":"OK 646f636b65720a67680a676974","name":"allow-upper-and-whitespace","request":"HE1 ALLOW\nTEXT 202047495420200a09446f636b6572090a20206768200a\n"}
+{"expect":"OK 676974","name":"allow-dedupe","request":"HE1 ALLOW\nTEXT 6769740a4749540a4769740a\n"}
+{"expect":"OK 302d390a612d625f632e642b65","name":"allow-valid-name-chars","request":"HE1 ALLOW\nTEXT 612d625f632e642b650a302d390a\n"}
+{"expect":"OK 646f636b65720a676974","name":"allow-crlf","request":"HE1 ALLOW\nTEXT 6769740d0a646f636b65720d0a\n"}
+{"expect":"ERR bad_name 1 6769740d646f636b6572","name":"allow-lone-cr-in-line","request":"HE1 ALLOW\nTEXT 6769740d646f636b65720a\n"}
+{"expect":"OK 676974","name":"allow-trailing-lf","request":"HE1 ALLOW\nTEXT 6769740a\n"}
+{"expect":"OK 646f636b65720a676974","name":"allow-no-final-lf","request":"HE1 ALLOW\nTEXT 6769740a646f636b6572\n"}
+{"expect":"OK 646f636b65720a676974","name":"allow-empty-line-between","request":"HE1 ALLOW\nTEXT 6769740a0a0a646f636b65720a\n"}
+{"expect":"OK 30610a61610a6d6d0a7a7a","name":"allow-mixed-case-sort","request":"HE1 ALLOW\nTEXT 7a7a0a41410a6d6d0a30610a\n"}
+{"expect":"OK 676974","name":"allow-comment-leading-space","request":"HE1 ALLOW\nTEXT 2020202320636f6d6d656e740a6769740a\n"}
+{"expect":"ERR bad_name 1 6769742378","name":"allow-hash-not-first","request":"HE1 ALLOW\nTEXT 67697423780a\n"}
+{"expect":"ERR bad_name 2 2f7573722f62696e2f676974","name":"allow-path-slash","request":"HE1 ALLOW\nTEXT 6769740a2f7573722f62696e2f6769740a\n"}
+{"expect":"ERR bad_name 1 6769743b726d","name":"allow-semicolon","request":"HE1 ALLOW\nTEXT 6769743b726d0a\n"}
+{"expect":"ERR bad_name 1 67697420726d","name":"allow-space-inside","request":"HE1 ALLOW\nTEXT 67697420726d0a\n"}
+{"expect":"ERR bad_name 1 636166c3a9","name":"allow-unicode-name","request":"HE1 ALLOW\nTEXT 636166c3a90a\n"}
+{"expect":"ERR bad_name 1 6769745c78","name":"allow-backslash","request":"HE1 ALLOW\nTEXT 6769745c780a\n"}
+{"expect":"ERR bad_name 1 6769740978","name":"allow-tab-inside","request":"HE1 ALLOW\nTEXT 67697409780a\n"}
+{"expect":"ERR bad_name 4 2f7573722f62696e2f676974","name":"allow-error-line-number-4","request":"HE1 ALLOW\nTEXT 2320630a6769740a0a20202f7573722f62696e2f67697420200a\n"}
+{"expect":"ERR bad_name 1 6769743b726d","name":"allow-error-line-1","request":"HE1 ALLOW\nTEXT 6769743b726d0a\n"}
+{"expect":"ERR bad_name 1 626164206e616d65","name":"allow-collapse-trim-error","request":"HE1 ALLOW\nTEXT 202020626164206e616d652020200a\n"}
+{"expect":"OK","name":"cwd-ok-abs","request":"HE1 CWD\nRAW 2f686f6d652f757365722f70726f6a65637473\n"}
+{"expect":"OK","name":"cwd-ok-rel","request":"HE1 CWD\nRAW 7265706f\n"}
+{"expect":"OK","name":"cwd-ok-space-inside","request":"HE1 CWD\nRAW 6d7920646972\n"}
+{"expect":"OK","name":"cwd-ok-nbsp-inside","request":"HE1 CWD\nRAW 61c2a062\n"}
+{"expect":"OK","name":"cwd-ok-unicode","request":"HE1 CWD\nRAW 636166c3a92fe9878de5bbba\n"}
+{"expect":"REFUSE empty","name":"cwd-empty","request":"HE1 CWD\nRAW \n"}
+{"expect":"REFUSE empty","name":"cwd-space-only","request":"HE1 CWD\nRAW 202020\n"}
+{"expect":"REFUSE empty","name":"cwd-tab-only","request":"HE1 CWD\nRAW 090a\n"}
+{"expect":"REFUSE empty","name":"cwd-nbsp-only","request":"HE1 CWD\nRAW c2a0\n"}
+{"expect":"REFUSE empty","name":"cwd-ideographic-space-only","request":"HE1 CWD\nRAW e38080\n"}
+{"expect":"REFUSE control","name":"cwd-control-nul","request":"HE1 CWD\nRAW 610062\n"}
+{"expect":"REFUSE control","name":"cwd-control-newline","request":"HE1 CWD\nRAW 610a62\n"}
+{"expect":"REFUSE control","name":"cwd-control-del","request":"HE1 CWD\nRAW 617f62\n"}
+{"expect":"REFUSE control","name":"cwd-control-c1-low","request":"HE1 CWD\nRAW 61c28062\n"}
+{"expect":"REFUSE control","name":"cwd-control-c1-high","request":"HE1 CWD\nRAW 61c29f62\n"}
+{"expect":"REFUSE control","name":"cwd-control-before-empty","request":"HE1 CWD\nRAW 01202020\n"}
+{"expect":"REFUSE control","name":"cwd-empty-before-control","request":"HE1 CWD\nRAW 2020207f\n"}
+{"expect":"OK 0","name":"scope-empty-argv","request":"HE1 SCOPE\nARGC 0\n"}
+{"expect":"OK 0","name":"scope-only-argv0","request":"HE1 SCOPE\nARGC 1\n676974\n"}
+{"expect":"OK 2 x737461747573 x737461747573","name":"scope-plain-subcommand","request":"HE1 SCOPE\nARGC 2\n676974\n737461747573\n"}
+{"expect":"OK 4 x7265706f x7265706f x737461747573 x737461747573","name":"scope-flag-dash-C-separate","request":"HE1 SCOPE\nARGC 4\n676974\n2d43\n7265706f\n737461747573\n"}
+{"expect":"OK 3 x6f75746c696e6b x737461747573 x737461747573","name":"scope-flag-dash-C-attached","request":"HE1 SCOPE\nARGC 3\n676974\n2d436f75746c696e6b\n737461747573\n"}
+{"expect":"OK 0","name":"scope-dash-C-alone","request":"HE1 SCOPE\nARGC 2\n676974\n2d43\n"}
+{"expect":"OK 3 x7265706f x737461747573 x737461747573","name":"scope-double-dash-C","request":"HE1 SCOPE\nARGC 3\n676974\n2d2d433d7265706f\n737461747573\n"}
+{"expect":"OK 3 x2f657463 x737461747573 x737461747573","name":"scope-git-dir-equals","request":"HE1 SCOPE\nARGC 3\n676974\n2d2d6769742d6469723d2f657463\n737461747573\n"}
+{"expect":"OK 7 x72756e x72756e x2f686f6d652f782f2e7373683a2f737368 x2f686f6d652f782f2e737368 x2f737368 x696d67 x696d67","name":"scope-colon-list","request":"HE1 SCOPE\nARGC 5\n646f636b6572\n72756e\n2d76\n2f686f6d652f782f2e7373683a2f737368\n696d67\n"}
+{"expect":"OK 3 x61 x62 x63","name":"scope-comma-list","request":"HE1 SCOPE\nARGC 2\n746f6f6c\n2d2d70617468733d612c622c63\n"}
+{"expect":"OK 1 x2e656e76","name":"scope-eq-path","request":"HE1 SCOPE\nARGC 2\n676974\n2d2d66696c653d2e656e76\n"}
+{"expect":"OK 5 x613d623a632c64 x61 x62 x63 x64","name":"scope-mixed-delims","request":"HE1 SCOPE\nARGC 2\n78\n613d623a632c64\n"}
+{"expect":"OK 2 x35 x35","name":"scope-flag-only-pieces","request":"HE1 SCOPE\nARGC 4\n676974\n2d2d6f6e656c696e65\n2d6e\n35\n"}
+{"expect":"OK 4 x783d2d792c7a3d77 x78 x7a x77","name":"scope-dash-piece-ignored","request":"HE1 SCOPE\nARGC 2\n746f6f6c\n783d2d792c7a3d77\n"}
+{"expect":"OK 4 x2061203d2062202c206320 x61 x62 x63","name":"scope-trim-pieces","request":"HE1 SCOPE\nARGC 2\n746f6f6c\n2061203d2062202c206320\n"}
+{"expect":"OK 2 xc2a066696c65e38080 x66696c65","name":"scope-unicode-trim-piece","request":"HE1 SCOPE\nARGC 2\n746f6f6c\nc2a066696c65e38080\n"}
+{"expect":"OK 4 x666f6f3d626172 x626172 x737461747573 x737461747573","name":"scope-C-with-equals","request":"HE1 SCOPE\nARGC 3\n676974\n2d43666f6f3d626172\n737461747573\n"}
+{"expect":"OK 3 x78 x79 x79","name":"scope-C-prefix-substring","request":"HE1 SCOPE\nARGC 4\n676974\n2d4378\n2d43\n79\n"}
+{"expect":"OK 1 x","name":"scope-empty-arg","request":"HE1 SCOPE\nARGC 2\n676974\n\n"}
+{"expect":"OK 2 x70617468 x70617468","name":"scope-dashdash","request":"HE1 SCOPE\nARGC 3\n676974\n2d2d\n70617468\n"}
+{"expect":"OK 5 x6b3d76 x6b x76 x737461747573 x737461747573","name":"scope-uppercase-C-only","request":"HE1 SCOPE\nARGC 4\n676974\n2d63\n6b3d76\n737461747573\n"}
+{"expect":"OK 4 x2f746d702f78 x2f746d702f78 x737461747573 x737461747573","name":"scope-abs-path","request":"HE1 SCOPE\nARGC 4\n676974\n2d43\n2f746d702f78\n737461747573\n"}
+{"expect":"OK 2 x2e2e2f6f757473696465 x2e2e2f6f757473696465","name":"scope-relative-dotdot","request":"HE1 SCOPE\nARGC 2\n746f6f6c\n2e2e2f6f757473696465\n"}
+{"expect":"OK 2 x610a62 x610a62","name":"scope-newline-in-arg","request":"HE1 SCOPE\nARGC 2\n746f6f6c\n610a62\n"}
+{"expect":"OK 2 x78 x78","name":"scope-single-dash","request":"HE1 SCOPE\nARGC 3\n746f6f6c\n2d\n78\n"}
+{"expect":"OK","name":"jail-no-paths","request":"HE1 JAIL\nPATHS 0\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-ok-project","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f7265706f\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-ok-root-equal","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a65637473\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-ok-hermes","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f2e6865726d65732f70726f66696c65732f78\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-ok-no-denied","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f61\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 0\n"}
+{"expect":"REFUSE outside 2f686f6d652f757365722f70726f6a6563747332","name":"jail-outside-sibling-prefix","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a6563747332\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE outside 2f657463","name":"jail-outside-etc","request":"HE1 JAIL\nPATHS 1\nPATH 2f657463\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE outside 2f746d702f78","name":"jail-outside-tmp","request":"HE1 JAIL\nPATHS 1\nPATH 2f746d702f78\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE outside 2f686f6d652f75736572","name":"jail-outside-home","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f75736572\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE outside 2f686f6d652f757365722f70726f6a656374732f7265706f","name":"jail-outside-empty-roots","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f7265706f\nROOTS 0\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-outside-root-slash-only","request":"HE1 JAIL\nPATHS 1\nPATH 2f657463\nROOTS 1\nROOT 2f\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE outside 70726f6a656374732f7265706f","name":"jail-outside-relative-path","request":"HE1 JAIL\nPATHS 1\nPATH 70726f6a656374732f7265706f\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e737368","name":"jail-denied-ssh-dir","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f2e737368\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e737368","name":"jail-denied-ssh-child","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f2e7373682f6964\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e676e757067","name":"jail-denied-gnupg-child","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f2e676e7570672f70756272696e672e6b6278\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e737368","name":"jail-denied-under-allowed","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f2e737368\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e737368","name":"jail-denied-raw-form","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f2e7373682f78\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 1\nDENYROOT 2f686f6d652f757365722f2e737368\n"}
+{"expect":"REFUSE denied 2f686f6d652f757365722f70726f6a656374732f64656e6965642f78","name":"jail-denied-non-sensitive-root","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f64656e6965642f78\nROOTS 1\nROOT 2f686f6d652f757365722f70726f6a65637473\nDENY 1\nDENYROOT 2f686f6d652f757365722f70726f6a656374732f64656e696564\n"}
+{"expect":"REFUSE denied 2f686f6d652f757365722f70726f6a656374732f64656e696564","name":"jail-denied-root-equal","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f64656e696564\nROOTS 1\nROOT 2f686f6d652f757365722f70726f6a65637473\nDENY 1\nDENYROOT 2f686f6d652f757365722f70726f6a656374732f64656e696564\n"}
+{"expect":"REFUSE sensitive env 2e656e76","name":"jail-sensitive-env","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f2e656e76\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive env 2e656e762e6c6f63616c","name":"jail-sensitive-env-local","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f2e656e762e6c6f63616c\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-sensitive-env-prefix-not","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f2e656e7669726f6e6d656e74\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e737368","name":"jail-sensitive-ssh-component","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f612f2e7373682f62\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e676e757067","name":"jail-sensitive-gnupg-component","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f612f2e676e7570672f62\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive pem 6b65792e70656d","name":"jail-sensitive-pem","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f6b65792e70656d\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive pem 6b65792e50454d","name":"jail-sensitive-pem-upper","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f6b65792e50454d\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive pem 612e70656d","name":"jail-sensitive-pem-subdir","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f63657274732f612e70656d\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e535348","name":"jail-sensitive-ssh-case","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f2e5353482f78\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e737368","name":"jail-sensitive-beats-denied","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f2e7373682f2e656e76\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive env 2e656e76","name":"jail-sensitive-beats-outside","request":"HE1 JAIL\nPATHS 1\nPATH 2f746d702f2e656e76\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive dir 2e737368","name":"jail-denied-beats-outside","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f2e737368\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE outside 2f657463","name":"jail-first-path-wins-order","request":"HE1 JAIL\nPATHS 2\nPATH 2f686f6d652f757365722f70726f6a656374732f61\nPATH 2f657463\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE sensitive env 2e656e76","name":"jail-second-path-refuses","request":"HE1 JAIL\nPATHS 2\nPATH 2f686f6d652f757365722f70726f6a656374732f61\nPATH 2f686f6d652f757365722f70726f6a656374732f2e656e76\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-duplicate-separators","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f2f757365722f2e2f70726f6a656374732f2f7265706f2f\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-dotdot-component","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f2e2e2f6f74686572\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"REFUSE outside ","name":"jail-empty-path","request":"HE1 JAIL\nPATHS 1\nPATH \nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-trailing-slash-root","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-non-ascii-path","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732f636166c3a9\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK","name":"jail-sensitive-non-ascii-dir","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a656374732fc3a92e737368\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"OK 313937302d30312d30315430303a30303a30305a","name":"utc-epoch","request":"HE1 UTC\nTS 0\n"}
+{"expect":"OK 313937302d30312d30315430303a30303a30315a","name":"utc-1","request":"HE1 UTC\nTS 1\n"}
+{"expect":"OK 313937302d30312d30315430303a30303a35395a","name":"utc-59","request":"HE1 UTC\nTS 59\n"}
+{"expect":"OK 313937302d30312d30315430303a30313a30305a","name":"utc-60","request":"HE1 UTC\nTS 60\n"}
+{"expect":"OK 313937302d30312d30315430303a35393a35395a","name":"utc-3599","request":"HE1 UTC\nTS 3599\n"}
+{"expect":"OK 313937302d30312d30315430313a30303a30305a","name":"utc-3600","request":"HE1 UTC\nTS 3600\n"}
+{"expect":"OK 313937302d30312d30315432333a35393a35395a","name":"utc-86399","request":"HE1 UTC\nTS 86399\n"}
+{"expect":"OK 313937302d30312d30325430303a30303a30305a","name":"utc-86400","request":"HE1 UTC\nTS 86400\n"}
+{"expect":"OK 323030302d30322d32395430303a30303a30305a","name":"utc-2000-02-29","request":"HE1 UTC\nTS 951782400\n"}
+{"expect":"OK 313937312d30312d30315430303a30303a30305a","name":"utc-1970-12-31","request":"HE1 UTC\nTS 31536000\n"}
+{"expect":"OK 323032332d31312d31345432323a31333a32305a","name":"utc-2023-11-14","request":"HE1 UTC\nTS 1700000000\n"}
+{"expect":"OK 323032362d30312d30315430303a30303a30305a","name":"utc-2026-01-01","request":"HE1 UTC\nTS 1767225600\n"}
+{"expect":"OK 323033382d30312d31395430333a31343a30375a","name":"utc-2038-01-19","request":"HE1 UTC\nTS 2147483647\n"}
+{"expect":"OK 323130302d30332d30315430303a30303a30305a","name":"utc-2100-03-01-nonleap","request":"HE1 UTC\nTS 4107542400\n"}
+{"expect":"OK 393939392d31322d33315432333a35393a35395a","name":"utc-9999-12-31","request":"HE1 UTC\nTS 253402300799\n"}
+{"expect":"OK 31303030302d30312d30315430303a30303a30305a","name":"utc-year-10000","request":"HE1 UTC\nTS 253402300800\n"}
+{"expect":"OK 3239323237373032363539362d31322d30345431353a33303a30375a","name":"utc-i64-max","request":"HE1 UTC\nTS 9223372036854775807\n"}
+{"expect":"ERR bad_header","name":"wire-empty","request":""}
+{"expect":"ERR bad_header","name":"wire-no-final-lf","request":"HE1 ALLOW\nTEXT 6769740a"}
+{"expect":"ERR bad_header","name":"wire-wrong-version","request":"HE2 ALLOW\nTEXT 6769740a\n"}
+{"expect":"ERR bad_op","name":"wire-crlf","request":"HE1 ALLOW\r\nTEXT 6769740a\r\n"}
+{"expect":"ERR bad_op","name":"wire-bad-op","request":"HE1 ALLOWS\nTEXT 6769740a\n"}
+{"expect":"ERR bad_op","name":"wire-lower-op","request":"HE1 allow\nTEXT 6769740a\n"}
+{"expect":"ERR short_body","name":"wire-short-body","request":"HE1 ALLOW\n"}
+{"expect":"ERR bad_field","name":"wire-bad-field-allow","request":"HE1 ALLOW\nTXT 6769740a\n"}
+{"expect":"ERR bad_hex","name":"wire-bad-hex-allow","request":"HE1 ALLOW\nTEXT 6\n"}
+{"expect":"ERR bad_hex","name":"wire-upper-hex-allow","request":"HE1 ALLOW\nTEXT 6769740A\n"}
+{"expect":"ERR bad_hex","name":"wire-nonhex-allow","request":"HE1 ALLOW\nTEXT zz\n"}
+{"expect":"ERR bad_utf8","name":"wire-bad-utf8-allow","request":"HE1 ALLOW\nTEXT ff\n"}
+{"expect":"ERR trailing_data","name":"wire-trailing-allow","request":"HE1 ALLOW\nTEXT 6769740a\n00\n"}
+{"expect":"ERR trailing_data","name":"wire-extra-line-allow","request":"HE1 ALLOW\nTEXT 6769740a\n00\n"}
+{"expect":"ERR short_body","name":"wire-short-body-cwd","request":"HE1 CWD\n"}
+{"expect":"ERR bad_field","name":"wire-bad-field-cwd","request":"HE1 CWD\nRAWX 7265706f\n"}
+{"expect":"ERR bad_hex","name":"wire-bad-hex-cwd","request":"HE1 CWD\nRAW 0\n"}
+{"expect":"ERR trailing_data","name":"wire-trailing-cwd","request":"HE1 CWD\nRAW 7265706f\n00\n"}
+{"expect":"ERR bad_count","name":"wire-bad-count-scope","request":"HE1 SCOPE\nARGC two\n676974\n737461747573\n"}
+{"expect":"ERR bad_count","name":"wire-bad-count-neg-scope","request":"HE1 SCOPE\nARGC -1\n676974\n737461747573\n"}
+{"expect":"ERR bad_count","name":"wire-bad-count-long-scope","request":"HE1 SCOPE\nARGC 9999999\n676974\n737461747573\n"}
+{"expect":"ERR short_body","name":"wire-short-scope","request":"HE1 SCOPE\nARGC 3\n676974\n737461747573\n"}
+{"expect":"ERR trailing_data","name":"wire-trailing-scope","request":"HE1 SCOPE\nARGC 1\n676974\n737461747573\n"}
+{"expect":"ERR trailing_data","name":"wire-extra-line-scope","request":"HE1 SCOPE\nARGC 2\n676974\n737461747573\n00\n"}
+{"expect":"ERR bad_hex","name":"wire-bad-hex-scope","request":"HE1 SCOPE\nARGC 2\n676974\nzz\n"}
+{"expect":"ERR bad_ts","name":"wire-bad-ts","request":"HE1 UTC\nTS zero\n"}
+{"expect":"ERR bad_ts","name":"wire-bad-ts-negative","request":"HE1 UTC\nTS -1\n"}
+{"expect":"ERR bad_ts","name":"wire-bad-ts-overflow","request":"HE1 UTC\nTS 18446744073709551616\n"}
+{"expect":"ERR bad_ts","name":"wire-bad-ts-too-long","request":"HE1 UTC\nTS 000000000000000000000\n"}
+{"expect":"ERR trailing_data","name":"wire-trailing-utc","request":"HE1 UTC\nTS 0\n00\n"}
+{"expect":"ERR bad_field","name":"wire-bad-field-jail","request":"HE1 JAIL\nPATHSX 1\nPATH 2f686f6d652f757365722f70726f6a65637473\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"ERR bad_count","name":"wire-bad-count-jail","request":"HE1 JAIL\nPATHS x\nPATH 2f686f6d652f757365722f70726f6a65637473\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"ERR bad_field","name":"wire-short-jail","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a65637473\nROOTS 3\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n"}
+{"expect":"ERR trailing_data","name":"wire-trailing-jail","request":"HE1 JAIL\nPATHS 1\nPATH 2f686f6d652f757365722f70726f6a65637473\nROOTS 2\nROOT 2f686f6d652f757365722f70726f6a65637473\nROOT 2f686f6d652f757365722f2e6865726d6573\nDENY 2\nDENYROOT 2f686f6d652f757365722f2e737368\nDENYROOT 2f686f6d652f757365722f2e676e757067\n00\n"}
+{"expect":"ERR bad_op","name":"wire-empty-body","request":"HE1 \n"}

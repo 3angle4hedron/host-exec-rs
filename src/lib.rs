@@ -10,8 +10,11 @@
 pub mod client;
 pub mod exec;
 pub mod policy;
+pub mod rattle_core;
+pub mod rattle_wire;
 pub mod receipts;
 pub mod server;
 pub mod token;
+pub mod verified_wire;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

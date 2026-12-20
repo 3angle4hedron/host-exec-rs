@@ -1,0 +1,721 @@
+// Rattle build of the host-exec pure decision slices that verified-core-rs does not cover:
+// allowlist-file parsing, raw-cwd validation, path-string jail decisions (sensitive components,
+// denied-root and allowed-root component prefixes), argv path-candidate extraction and UTC
+// receipt timestamp formatting. Same HE1 wire format (../../WIRE.md) and the same decisions as
+// the pure-Rust twin in ../../src/rattle_wire.rs; filesystem canonicalization stays in Rust and
+// only canonical path strings cross this boundary. Rust dialect, `--unproved` build: Rattle
+// checks the program for undefined behavior, this build carries no functional-correctness proof.
+
+#![dialect(Rust)]
+
+use std::io::{self, Read, Write};
+use std::process::ExitCode;
+
+const MAX_INPUT: usize = 1 << 20;
+
+// ---------------------------------------------------------------- text helpers (ASCII folds)
+
+fn lower(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        out.push(c.to_ascii_lowercase());
+    }
+    out
+}
+
+fn chars_of(s: &str) -> Vec<char> {
+    let mut v: Vec<char> = Vec::new();
+    for c in s.chars() {
+        v.push(c);
+    }
+    v
+}
+
+fn chars_to_string(v: &Vec<char>, from: usize, to: usize) -> String {
+    let mut out = String::new();
+    let mut i = from;
+    while i < to && i < v.len() {
+        out.push(v[i]);
+        i += 1;
+    }
+    out
+}
+
+fn is_ws(c: char) -> bool {
+    let n = c as u32;
+    (n >= 9 && n <= 13)
+        || n == 32
+        || n == 133
+        || n == 160
+        || n == 5760
+        || (n >= 8192 && n <= 8202)
+        || n == 8232
+        || n == 8233
+        || n == 8239
+        || n == 8287
+        || n == 12288
+}
+
+fn is_control(c: char) -> bool {
+    let n = c as u32;
+    n < 0x20 || (n >= 0x7f && n <= 0x9f)
+}
+
+fn trim_str(s: &str) -> String {
+    let v = chars_of(s);
+    let mut start = 0usize;
+    let mut end = v.len();
+    while start < end && is_ws(v[start]) {
+        start += 1;
+    }
+    while end > start && is_ws(v[end - 1]) {
+        end -= 1;
+    }
+    chars_to_string(&v, start, end)
+}
+
+fn ascii_alnum(c: char) -> bool {
+    let n = c as u32;
+    (n >= 48 && n <= 57) || (n >= 65 && n <= 90) || (n >= 97 && n <= 122)
+}
+
+fn allow_name_char(c: char) -> bool {
+    ascii_alnum(c) || c == '-' || c == '_' || c == '.' || c == '+'
+}
+
+fn str_lt(a: &str, b: &str) -> bool {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    let mut i = 0usize;
+    while i < ab.len() && i < bb.len() {
+        if ab[i] != bb[i] {
+            return ab[i] < bb[i];
+        }
+        i += 1;
+    }
+    ab.len() < bb.len()
+}
+
+fn ends_with(s: &str, suffix: &str) -> bool {
+    s.ends_with(suffix)
+}
+
+// ---------------------------------------------------------------- hex
+
+fn nibble(c: u8) -> Option<u8> {
+    if c >= b'0' && c <= b'9' {
+        Some(c - b'0')
+    } else if c >= b'a' && c <= b'f' {
+        Some(c - b'a' + 10)
+    } else {
+        None
+    }
+}
+
+fn unhex(s: &str) -> Result<String, &'static str> {
+    let b = s.as_bytes();
+    if b.len() % 2 != 0 {
+        return Err("bad_hex");
+    }
+    let mut out: Vec<u8> = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let hi = match nibble(b[i]) {
+            Some(v) => v,
+            None => return Err("bad_hex"),
+        };
+        let lo = match nibble(b[i + 1]) {
+            Some(v) => v,
+            None => return Err("bad_hex"),
+        };
+        out.push(hi << 4 | lo);
+        i += 2;
+    }
+    match String::from_utf8(out) {
+        Ok(s) => Ok(s),
+        Err(_) => Err("bad_utf8"),
+    }
+}
+
+fn to_hex(s: &str) -> String {
+    let mut out = String::new();
+    let digits = "0123456789abcdef";
+    let db = digits.as_bytes();
+    for b in s.as_bytes().iter() {
+        let hi = (*b >> 4) & 0xf;
+        let lo = *b & 0xf;
+        out.push(db[hi as usize] as char);
+        out.push(db[lo as usize] as char);
+    }
+    out
+}
+
+// ---------------------------------------------------------------- text lines (Rust str::lines)
+
+fn text_lines(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    if text.len() == 0 {
+        return out;
+    }
+    let mut segs: Vec<String> = Vec::new();
+    for seg in text.split('\n') {
+        segs.push(String::from(seg));
+    }
+    let mut terminated_last = false;
+    if text.ends_with('\n') {
+        segs.pop();
+        terminated_last = true;
+    }
+    let n = segs.len();
+    let mut i = 0usize;
+    while i < n {
+        let raw = segs[i].clone();
+        let followed = i + 1 < n || terminated_last;
+        if followed && raw.ends_with('\r') {
+            let v = chars_of(&raw);
+            out.push(chars_to_string(&v, 0, v.len() - 1));
+        } else {
+            out.push(raw);
+        }
+        i += 1;
+    }
+    out
+}
+
+// ---------------------------------------------------------------- ALLOW: allowlist-file parser
+
+struct AllowParsed {
+    names: Vec<String>,
+    bad_line: usize,
+    bad_text: String,
+}
+
+fn parse_allow_text(text: &str) -> AllowParsed {
+    let mut names: Vec<String> = Vec::new();
+    let lines = text_lines(text);
+    let mut i = 0usize;
+    while i < lines.len() {
+        let line = trim_str(&lines[i]);
+        let mut skip = line.is_empty();
+        if !skip && line.starts_with('#') {
+            skip = true;
+        }
+        if !skip {
+            let mut ok = true;
+            for c in line.chars() {
+                if !allow_name_char(c) {
+                    ok = false;
+                }
+            }
+            if !ok {
+                return AllowParsed {
+                    names,
+                    bad_line: i + 1,
+                    bad_text: line,
+                };
+            }
+            let lname = lower(&line);
+            let mut exists = false;
+            for n in names.iter() {
+                if *n == lname {
+                    exists = true;
+                }
+            }
+            if !exists {
+                names.push(lname);
+            }
+        }
+        i += 1;
+    }
+    // insertion sort (ASCII byte order; Rust BTreeSet order)
+    let mut a = 1usize;
+    while a < names.len() {
+        let key = names[a].clone();
+        let mut b = a;
+        while b > 0 && str_lt(&key, &names[b - 1]) {
+            names[b] = names[b - 1].clone();
+            b -= 1;
+        }
+        names[b] = key;
+        a += 1;
+    }
+    AllowParsed {
+        names,
+        bad_line: 0,
+        bad_text: String::new(),
+    }
+}
+
+fn join_names(names: &Vec<String>) -> String {
+    let mut out = String::new();
+    let mut first = true;
+    for n in names.iter() {
+        if !first {
+            out.push('\n');
+        }
+        first = false;
+        out.push_str(n);
+    }
+    out
+}
+
+// ---------------------------------------------------------------- path components / jail
+
+fn path_components(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    if s.starts_with("/") {
+        out.push(String::from("/"));
+    }
+    for piece in s.split('/') {
+        if !piece.is_empty() && piece != "." {
+            out.push(String::from(piece));
+        }
+    }
+    out
+}
+
+fn comps_prefix(path: &Vec<String>, root: &Vec<String>) -> bool {
+    if root.len() > path.len() {
+        return false;
+    }
+    let mut i = 0usize;
+    while i < root.len() {
+        if path[i] != root[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+// Sensitive component decision: 0 none, 1 dir (.ssh/.gnupg), 2 env (.env/.env.*), 3 pem (*.pem)
+fn sensitive_component(comp: &str) -> u8 {
+    let l = lower(comp);
+    if l == ".ssh" || l == ".gnupg" {
+        return 1;
+    }
+    if l == ".env" || l.starts_with(".env.") {
+        return 2;
+    }
+    if ends_with(&l, ".pem") {
+        return 3;
+    }
+    0
+}
+
+fn sensitive_path(comps: &Vec<String>) -> Option<(u8, String)> {
+    for comp in comps.iter() {
+        let kind = sensitive_component(comp);
+        if kind != 0 {
+            return Some((kind, comp.clone()));
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------- SCOPE candidate extraction
+
+fn strip_first_chars(s: &str, n: usize) -> String {
+    let v = chars_of(s);
+    chars_to_string(&v, n, v.len())
+}
+
+fn scope_candidates(argv: &Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0usize;
+    while i < argv.len() {
+        if i > 0 {
+            let arg = &argv[i];
+            if !arg.starts_with('-') {
+                out.push(arg.clone());
+            }
+            if arg.starts_with("-C") {
+                let rest = strip_first_chars(arg, 2);
+                if !rest.is_empty() && !arg.starts_with("--") {
+                    out.push(rest);
+                }
+            }
+            for piece in arg.split(|c: char| c == '=' || c == ':' || c == ',') {
+                let trimmed = trim_str(piece);
+                if !trimmed.is_empty() && !trimmed.starts_with('-') {
+                    out.push(trimmed);
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+// ---------------------------------------------------------------- UTC timestamp formatting
+
+fn civil_from_days(z_in: i64) -> (i64, i64, i64) {
+    let z = z_in + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+fn push_pad(out: &mut String, n: i64, width: usize) {
+    let neg = n < 0;
+    let mut v: u64 = if neg {
+        let mut x = n;
+        // avoid overflow at i64::MIN: build magnitude via repeated division below
+        if x == -9223372036854775807 - 1 {
+            9223372036854775808
+        } else {
+            x = -x;
+            x as u64
+        }
+    } else {
+        n as u64
+    };
+    let mut digits: Vec<char> = Vec::new();
+    if v == 0 {
+        digits.push('0');
+    }
+    while v > 0 {
+        let d = v % 10;
+        v = v / 10;
+        digits.push(if d == 0 { '0' } else if d == 1 { '1' } else if d == 2 { '2' } else if d == 3 { '3' } else if d == 4 { '4' } else if d == 5 { '5' } else if d == 6 { '6' } else if d == 7 { '7' } else if d == 8 { '8' } else { '9' });
+    }
+    let want = if neg {
+        if width > 1 {
+            width - 1
+        } else {
+            0
+        }
+    } else {
+        width
+    };
+    if neg {
+        out.push('-');
+    }
+    let mut pad = 0usize;
+    while digits.len() + pad < want {
+        out.push('0');
+        pad += 1;
+    }
+    let mut i = digits.len();
+    while i > 0 {
+        i -= 1;
+        out.push(digits[i]);
+    }
+}
+
+fn utc_iso(ts: u64) -> String {
+    let secs = ts as i64;
+    let mut days = secs / 86_400;
+    let mut rem = secs % 86_400;
+    if rem < 0 {
+        rem += 86_400;
+        days -= 1;
+    }
+    let c = civil_from_days(days);
+    let y = c.0;
+    let m = c.1;
+    let d = c.2;
+    let mut out = String::new();
+    push_pad(&mut out, y, 4);
+    out.push('-');
+    push_pad(&mut out, m, 2);
+    out.push('-');
+    push_pad(&mut out, d, 2);
+    out.push('T');
+    push_pad(&mut out, rem / 3600, 2);
+    out.push(':');
+    push_pad(&mut out, (rem % 3600) / 60, 2);
+    out.push(':');
+    push_pad(&mut out, rem % 60, 2);
+    out.push('Z');
+    out
+}
+
+// ---------------------------------------------------------------- wire parsing
+
+fn take_line(lines: &Vec<String>, pos: usize) -> Result<(String, usize), &'static str> {
+    if pos >= lines.len() {
+        return Err("short_body");
+    }
+    Ok((lines[pos].clone(), pos + 1))
+}
+
+fn take_field(lines: &Vec<String>, pos: usize, prefix: &str) -> Result<(String, usize), &'static str> {
+    let (line, next) = take_line(lines, pos)?;
+    match line.strip_prefix(prefix) {
+        Some(rest) => Ok((String::from(rest), next)),
+        None => Err("bad_field"),
+    }
+}
+
+fn parse_count(s: &str) -> Option<usize> {
+    if s.is_empty() || s.len() > 6 {
+        return None;
+    }
+    let mut n: usize = 0;
+    for b in s.bytes() {
+        if b < b'0' || b > b'9' {
+            return None;
+        }
+        n = n * 10 + (b - b'0') as usize;
+    }
+    Some(n)
+}
+
+fn parse_ts(s: &str) -> Option<u64> {
+    if s.is_empty() || s.len() > 20 {
+        return None;
+    }
+    let mut n: u64 = 0;
+    for b in s.bytes() {
+        if b < b'0' || b > b'9' {
+            return None;
+        }
+        let d = (b - b'0') as u64;
+        if n > (u64::MAX - d) / 10 {
+            return None;
+        }
+        n = n * 10 + d;
+    }
+    Some(n)
+}
+
+fn err_line(code: &str) -> Result<String, &'static str> {
+    Err(match code {
+        "bad_header" => "bad_header",
+        "bad_op" => "bad_op",
+        "short_body" => "short_body",
+        "bad_field" => "bad_field",
+        "bad_hex" => "bad_hex",
+        "bad_utf8" => "bad_utf8",
+        "bad_count" => "bad_count",
+        "bad_ts" => "bad_ts",
+        "trailing_data" => "trailing_data",
+        _ => "bad_header",
+    })
+}
+
+fn dispatch(op: &str, lines: &Vec<String>) -> Result<String, &'static str> {
+    let pos = 1usize;
+    if op == "ALLOW" {
+        let (text_hex, p1) = take_field(lines, pos, "TEXT ")?;
+        let text = unhex(&text_hex)?;
+        if p1 != lines.len() {
+            return Err("trailing_data");
+        }
+        let parsed = parse_allow_text(&text);
+        if parsed.bad_line != 0 {
+            let mut out = String::from("ERR bad_name ");
+            out.push_str(&parsed.bad_line.to_string());
+            out.push(' ');
+            out.push_str(&to_hex(&parsed.bad_text));
+            return Ok(out);
+        }
+        let mut out = String::from("OK ");
+        out.push_str(&to_hex(&join_names(&parsed.names)));
+        return Ok(out);
+    }
+    if op == "CWD" {
+        let (raw_hex, p1) = take_field(lines, pos, "RAW ")?;
+        let raw = unhex(&raw_hex)?;
+        if p1 != lines.len() {
+            return Err("trailing_data");
+        }
+        if trim_str(&raw).is_empty() {
+            return Ok(String::from("REFUSE empty"));
+        }
+        for c in raw.chars() {
+            if is_control(c) {
+                return Ok(String::from("REFUSE control"));
+            }
+        }
+        return Ok(String::from("OK"));
+    }
+    if op == "SCOPE" {
+        let (argc_text, mut p) = take_field(lines, pos, "ARGC ")?;
+        let argc = match parse_count(&argc_text) {
+            Some(n) => n,
+            None => return Err("bad_count"),
+        };
+        let mut argv: Vec<String> = Vec::new();
+        let mut i = 0usize;
+        while i < argc {
+            let (h, np) = take_line(lines, p)?;
+            p = np;
+            argv.push(unhex(&h)?);
+            i += 1;
+        }
+        if p != lines.len() {
+            return Err("trailing_data");
+        }
+        let cands = scope_candidates(&argv);
+        let mut out = String::from("OK ");
+        out.push_str(&cands.len().to_string());
+        for c in cands.iter() {
+            out.push_str(" x");
+            out.push_str(&to_hex(c));
+        }
+        return Ok(out);
+    }
+    if op == "UTC" {
+        let (ts_text, p1) = take_field(lines, pos, "TS ")?;
+        if p1 != lines.len() {
+            return Err("trailing_data");
+        }
+        match parse_ts(&ts_text) {
+            Some(ts) => {
+                let mut out = String::from("OK ");
+                out.push_str(&to_hex(&utc_iso(ts)));
+                return Ok(out);
+            }
+            None => return Err("bad_ts"),
+        }
+    }
+    if op == "JAIL" {
+        let (paths_text, mut p) = take_field(lines, pos, "PATHS ")?;
+        let npaths = match parse_count(&paths_text) {
+            Some(n) => n,
+            None => return Err("bad_count"),
+        };
+        let mut paths: Vec<String> = Vec::new();
+        let mut i = 0usize;
+        while i < npaths {
+            let (h, np) = take_field(lines, p, "PATH ")?;
+            p = np;
+            paths.push(unhex(&h)?);
+            i += 1;
+        }
+        let (roots_text, np) = take_field(lines, p, "ROOTS ")?;
+        p = np;
+        let nroots = match parse_count(&roots_text) {
+            Some(n) => n,
+            None => return Err("bad_count"),
+        };
+        let mut roots: Vec<Vec<String>> = Vec::new();
+        let mut j = 0usize;
+        while j < nroots {
+            let (h, nnp) = take_field(lines, p, "ROOT ")?;
+            p = nnp;
+            roots.push(path_components(&unhex(&h)?));
+            j += 1;
+        }
+        let (deny_text, nd) = take_field(lines, p, "DENY ")?;
+        p = nd;
+        let ndenied = match parse_count(&deny_text) {
+            Some(n) => n,
+            None => return Err("bad_count"),
+        };
+        let mut denies: Vec<Vec<String>> = Vec::new();
+        let mut k = 0usize;
+        while k < ndenied {
+            let (h, nnp) = take_field(lines, p, "DENYROOT ")?;
+            p = nnp;
+            denies.push(path_components(&unhex(&h)?));
+            k += 1;
+        }
+        if p != lines.len() {
+            return Err("trailing_data");
+        }
+        let mut pi = 0usize;
+        while pi < paths.len() {
+            let comps = path_components(&paths[pi]);
+            match sensitive_path(&comps) {
+                Some((kind, comp)) => {
+                    let mut out = String::from("REFUSE sensitive ");
+                    if kind == 1 {
+                        out.push_str("dir");
+                    } else if kind == 2 {
+                        out.push_str("env");
+                    } else {
+                        out.push_str("pem");
+                    }
+                    out.push(' ');
+                    out.push_str(&to_hex(&comp));
+                    return Ok(out);
+                }
+                None => {}
+            }
+            let mut denied_hit = false;
+            for deny in denies.iter() {
+                if comps_prefix(&comps, deny) {
+                    denied_hit = true;
+                }
+            }
+            if denied_hit {
+                let mut out = String::from("REFUSE denied ");
+                out.push_str(&to_hex(&paths[pi]));
+                return Ok(out);
+            }
+            let mut allowed_hit = false;
+            for root in roots.iter() {
+                if comps_prefix(&comps, root) {
+                    allowed_hit = true;
+                }
+            }
+            if !allowed_hit {
+                let mut out = String::from("REFUSE outside ");
+                out.push_str(&to_hex(&paths[pi]));
+                return Ok(out);
+            }
+            pi += 1;
+        }
+        return Ok(String::from("OK"));
+    }
+    Err("bad_op")
+}
+
+fn handle(input: &str) -> String {
+    match handle_result(input) {
+        Ok(line) => line,
+        Err(code) => {
+            let mut out = String::from("ERR ");
+            out.push_str(code);
+            out
+        }
+    }
+}
+
+fn handle_result(input: &str) -> Result<String, &'static str> {
+    let body = match input.strip_suffix('\n') {
+        Some(b) => b,
+        None => return Err("bad_header"),
+    };
+    let mut lines: Vec<String> = Vec::new();
+    for seg in body.split('\n') {
+        lines.push(String::from(seg));
+    }
+    if lines.is_empty() {
+        return Err("bad_header");
+    }
+    let first = lines[0].clone();
+    let op = match first.strip_prefix("HE1 ") {
+        Some(o) => o,
+        None => return Err("bad_header"),
+    };
+    dispatch(op, &lines)
+}
+
+fn main() -> io::Result<ExitCode> {
+    let mut buf: Vec<u8> = Vec::new();
+    io::stdin().take((MAX_INPUT + 1) as u64).read_to_end(&mut buf)?;
+    // Size first: the read window can cut a multi-byte character, and an oversized body must be
+    // `too_large` whatever its boundary bytes are (WIRE.md).
+    let line = if buf.len() > MAX_INPUT {
+        String::from("ERR too_large")
+    } else {
+        match String::from_utf8(buf) {
+            Ok(s) => handle(&s),
+            Err(_) => String::from("ERR bad_utf8"),
+        }
+    };
+    let mut out = io::stdout();
+    out.write_all(line.as_bytes())?;
+    out.write_all(b"\n")?;
+    Ok(ExitCode::SUCCESS)
+}

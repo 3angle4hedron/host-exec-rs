@@ -48,8 +48,14 @@ pub fn new_id() -> String {
     format!("{ms}-{}-{seq}", std::process::id())
 }
 
-/// Format unix seconds as `YYYY-MM-DDTHH:MM:SSZ` (UTC).
+/// Format unix seconds as `YYYY-MM-DDTHH:MM:SSZ` (UTC), via the HE1 Rattle core with twin
+/// fallback.
 pub fn utc_iso(ts: u64) -> String {
+    crate::rattle_core::utc_iso(ts)
+}
+
+/// Pure-Rust twin of the UTC receipt timestamp formatter (the oracle the HE1 core matches).
+pub(crate) fn utc_iso_twin(ts: u64) -> String {
     let secs = ts as i64;
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
