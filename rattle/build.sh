@@ -3,7 +3,7 @@
 # source. RATTLE_HOME = the Rattle checkout's `rattle/` folder, already bootstrapped (build/rattle).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-home=${RATTLE_HOME:?set RATTLE_HOME to the bootstrapped rattle/ folder}
+home=${RATTLE_HOME:-$HOME/.local/share/rattle-toolchain/rattle-main/rattle}
 out=${1:-$here/build/host-exec-rattle}
 mkdir -p "$(dirname "$out")"
 L=$home/library
