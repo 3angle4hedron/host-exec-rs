@@ -1,14 +1,14 @@
 #!/bin/sh
 # Install host-exec: build the Rust bridge binary, install ~/.local/bin/host-exec,
-# install the Hermes plugin (source: plugin/) and skill, write + enable the
+# install the Lobotomy plugin (source: plugin/) and skill, write + enable the
 # systemd --user service `host-exec.service` on 127.0.0.1:8786. Safe to run again.
 #
-# PREFIX overrides ~/.local; HERMES_PLUGIN_HOME overrides ~/.hermes; XDG_CONFIG_HOME
+# PREFIX overrides ~/.local; LOBOTOMY_PLUGIN_HOME overrides ~/.lobotomy; XDG_CONFIG_HOME
 # overrides ~/.config; HOST_EXEC_SKILLS_DIR overrides ~/.agents/skills/engineering.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 prefix=${PREFIX:-$HOME/.local}
-hermes_home=${HERMES_PLUGIN_HOME:-$HOME/.hermes}
+lobotomy_home=${LOBOTOMY_PLUGIN_HOME:-$HOME/.lobotomy}
 skills_dir=${HOST_EXEC_SKILLS_DIR:-$HOME/.agents/skills/engineering}
 unit_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 port=${HOST_EXEC_PORT:-8786}
@@ -53,8 +53,8 @@ chmod 755 "$prefix/bin/host-exec.new"
 mv -f "$prefix/bin/host-exec.new" "$prefix/bin/host-exec"
 echo "   $prefix/bin/host-exec ($version)"
 
-echo "== install Hermes plugin"
-plugin_dst="$hermes_home/plugins/host-exec"
+echo "== install Lobotomy plugin"
+plugin_dst="$lobotomy_home/plugins/host-exec"
 mkdir -p "$plugin_dst/dashboard"
 cp "$here/plugin/plugin.yaml" "$plugin_dst/"
 cp "$here/plugin/__init__.py" "$plugin_dst/"
@@ -68,8 +68,8 @@ mkdir -p "$skills_dir/host-exec"
 cp "$here/skills/host-exec/SKILL.md" "$skills_dir/host-exec/SKILL.md"
 echo "   $skills_dir/host-exec/SKILL.md"
 
-if command -v hermes >/dev/null 2>&1; then
-  hermes plugins enable host-exec >/dev/null 2>&1 || true
+if command -v lobotomy >/dev/null 2>&1; then
+  lobotomy plugins enable host-exec >/dev/null 2>&1 || true
 fi
 
 echo "== systemd --user service"
@@ -121,9 +121,9 @@ fi
 
 echo
 echo "host-exec installed."
-echo "  Token (0600): ~/.config/hermes-hubs/host-exec.token (created on first serve)"
-echo "  Allow file:   ~/.config/hermes-hubs/host-exec.allow (default deny, 7 commands)"
+echo "  Token (0600): ~/.config/lobotomy-hubs/host-exec.token (created on first serve)"
+echo "  Allow file:   ~/.config/lobotomy-hubs/host-exec.allow (default deny, 7 commands)"
 echo "  Health:       http://127.0.0.1:$port/health"
 echo
-echo "Next: ensure operator Hermes profiles stay on terminal.backend local; the docker"
+echo "Next: ensure operator Lobotomy profiles stay on terminal.backend local; the docker"
 echo "sandbox is for untrusted code only and reaches the host through host-exec call."
