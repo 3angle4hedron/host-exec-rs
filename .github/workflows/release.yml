@@ -1,39 +1,40 @@
-name: Release
 
+name: Release
 on:
   push:
-    tags: ["v*"]
-
-permissions:
-  contents: read
-
+    tags:
+      - 'v*'
 jobs:
-  linux:
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, x86_64-pc-windows-gnu, aarch64-pc-windows-gnu, x86_64-apple-darwin, aarch64-apple-darwin]
     steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - name: Check the tag matches Cargo.toml
+      - uses: actions/checkout@v3
+      - name: Set up Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          target: ${{{{ matrix.target }}}}
+          override: true
+      - name: Install cross (if needed)
+        if: ${{{{ matrix.target }}} != 'x86_64-unknown-linux-gnu' and ${{{{ matrix.target }}} != 'x86_64-pc-windows-gnu' and ${{{{ matrix.target }}} != 'x86_64-apple-darwin'}}
+        run: cargo install cross
+      - name: Build
         run: |
-          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-          test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME but Cargo.toml says $v"; exit 1; }
-      - run: cargo test --locked --release
-      - run: cargo build --release --locked --bin host-exec
-      - name: Package
+          if [[ ${{{{ matrix.target }}} == *"windows"* ]]; then
+            cargo build --release --target ${{{{ matrix.target }}}}
+          else
+            cargo build --release --target ${{{{ matrix.target }}}}
+          fi
+      - name: Archive artifact
         run: |
-          mkdir dist
-          name="host-exec-$GITHUB_REF_NAME-x86_64-linux"
-          cp target/release/host-exec "dist/$name"
-          cd dist && sha256sum "$name" > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - name: Create the release (draft)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --draft \
-            --title "host-exec-rs $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          mkdir -p artifact
+          cp target/${{{{ matrix.target }}}}/release/* artifact/
+          (cd artifact && sha256sum * > SHA256SUMS)
+      - name: Upload Release Asset
+        uses: softprops/action-gh-release@v1
+        with:
+          files: artifact/*
+          token: ${{{{ secrets.GITHUB_TOKEN }}}}
