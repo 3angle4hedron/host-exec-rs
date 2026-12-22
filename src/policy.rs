@@ -925,6 +925,7 @@ mod tests {
         let _ = fs::remove_dir_all(&home);
     }
 
+    #[cfg(unix)] // std::os::unix::fs::symlink exists on unix only
     #[test]
     fn scope_jail_checks_argv_paths_and_symlinks() {
         let home = temp_home("scope");

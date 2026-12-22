@@ -1,7 +1,7 @@
 //! Token and config-path helpers. The token file is 0600; its parent directory 0700.
 
 use std::fs::{self, OpenOptions};
-use std::io::{Read, Write};
+use std::io::Write;
 #[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -91,23 +91,8 @@ pub fn append_private(path: &Path, line: &str) -> Result<(), String> {
 
 fn random_bytes(n: usize) -> Vec<u8> {
     let mut buf = vec![0u8; n];
-    if let Ok(mut f) = fs::File::open("/dev/urandom") {
-        if f.read_exact(&mut buf).is_ok() {
-            return buf;
-        }
-    }
-    // Fallback: time + pid mixed through a simple xorshift. Only reached if /dev/urandom fails.
-    let mut seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(0x9e37_79b9_7f4a_7c15)
-        ^ (std::process::id() as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    for b in buf.iter_mut() {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        *b = (seed & 0xff) as u8;
-    }
+    // Fail closed: this token guards command execution, so never fall back to a guessable one.
+    getrandom::getrandom(&mut buf).expect("OS random source unavailable");
     buf
 }
 
